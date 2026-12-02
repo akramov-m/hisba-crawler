@@ -1,6 +1,6 @@
 """API tests with an in-memory container: no DB, Kafka or network."""
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from typing import Any, cast
 
 import pytest
@@ -12,6 +12,7 @@ from hisba_crawler.config import Settings
 from hisba_crawler.entrypoints.api.app import create_app
 from hisba_crawler.entrypoints.container import Container
 from hisba_crawler.infrastructure.db.queries import Page
+from hisba_crawler.sites.base import SiteSpec
 from tests.fakes import InMemoryCrawlRuns, InMemoryRepository, NullFetcher
 
 
@@ -107,6 +108,23 @@ def test_start_crawl_conflicts_when_site_is_running(
     response = client.post("/crawls", json={"sites": ["dummyjson"]})
 
     assert response.status_code == 409
+
+
+def test_crawl_without_sites_skips_demo_sites(client: TestClient, container: FakeContainer) -> None:
+    launched: list[list[str]] = []
+
+    def launch(specs: Sequence[SiteSpec[Any]]) -> list[str]:
+        launched.append([s.name for s in specs])
+        return launched[-1]
+
+    container.crawler.launch = launch  # type: ignore[method-assign]
+
+    assert client.post("/crawls").status_code == 202
+    assert set(launched[-1]).isdisjoint({"dummyjson", "books_toscrape"})
+
+    container.settings.crawl.include_demo_sites = True
+    assert client.post("/crawls").status_code == 202
+    assert {"dummyjson", "books_toscrape"} <= set(launched[-1])
 
 
 def test_product_not_found(client: TestClient) -> None:

@@ -18,10 +18,16 @@ SITES: Final[dict[str, SiteSpec[Any]]] = {
 }
 
 
-def resolve_sites(names: Sequence[str] | None = None) -> list[SiteSpec[Any]]:
-    """Return the requested sites, or every enabled site when ``names`` is empty."""
+def resolve_sites(
+    names: Sequence[str] | None = None, *, include_demo: bool = False
+) -> list[SiteSpec[Any]]:
+    """Return the requested sites, or every enabled real site when ``names`` is empty.
+
+    Demo sites (``SiteSpec.demo``) join "every site" only with ``include_demo``; naming one
+    explicitly always works.
+    """
     if not names:
-        return [spec for spec in SITES.values() if spec.enabled]
+        return [spec for spec in SITES.values() if spec.enabled and (include_demo or not spec.demo)]
 
     unknown = sorted(set(names) - SITES.keys())
     if unknown:

@@ -154,6 +154,13 @@ and retention). It never modifies an existing topic. Consumers in other services
 | `CrawlSites.running` / `aclose()` | Names of sites being crawled right now / cancel background crawls on shutdown. |
 | `crawl_sites.FetcherFactory` | `SiteSpec -> async context manager yielding a Fetcher`. It is injected so the application layer never imports httpx. |
 
+### Demo sites
+`dummyjson` and `books_toscrape` are public sandboxes (`SiteSpec.demo = True`), not real shops. They are **left out of
+"all sites"**: the daily 03:00 crawl, `hisba-crawler crawl` without `-s` and `POST /crawls` without a body skip them, so they stop
+adding junk products downstream. `HISBA_CRAWL__INCLUDE_DEMO_SITES=true` brings them back (for tests); naming a site
+explicitly (`crawl -s dummyjson`, `{"sites": ["dummyjson"]}`) always works. Already stored demo data is not deleted.
+`resolve_sites(names, include_demo=...)` in `sites/registry.py` is the one place that decides this.
+
 ### `sites/`
 | Symbol | Purpose |
 |--------|---------|
@@ -172,11 +179,11 @@ Reference adapters:
 
 | Package | Shows how to handle |
 |---------|---------------------|
-| `books_toscrape/` | An HTML site. `parser.py` holds pure selectolax (lexbor) extraction functions (`parse_categories`, `parse_listing`). `crawler.py` walks categories and pagination. `mapper.py` extracts the id from the URL, the price, availability and rating. |
+| `books_toscrape/` | (demo site, see below) An HTML site. `parser.py` holds pure selectolax (lexbor) extraction functions (`parse_categories`, `parse_listing`). `crawler.py` walks categories and pagination. `mapper.py` extracts the id from the URL, the price, availability and rating. |
 | `alifshop/` | A real marketplace (alifshop.uz) read through the JSON API its web app uses (`gw.alifshop.uz/web/`). The crawler fetches the category tree, walks every **leaf** category page by page (24 offers per page, ~1 700 requests) and skips offers it has already yielded. The raw item is `AlifListing` (leaf category + unvalidated offer dict). The mapper converts prices from **tiyin** (÷100), uses `moderated_offer_id` (UUID) as `external_id`, and puts the seller, discount and label in `attributes`. The listing has no brand or model, so `details.py` (`AlifShopDetails`) reads them from `client/moderated-offers/{slug}`; `mapper.parse_details` parses that response. The first crawl fetches ~36 000 product pages (~5 h at 2 rps); later crawls only fetch new offers. The site's `model` is filled by sellers and is sometimes coarse (`Redmi` for a Redmi Note 15). |
 | `idea/` | idea.uz through its public JSON API (`api.idea.uz/api/v2/products`, 100 per page, ~19 requests). The category list is incomplete, so the crawler pages the whole catalog and repeats the pass while it still finds new products (the sort is unstable). `meta.total` counts duplicates (1 872 rows, 1 846 distinct). The model comes from the site's `name` field via `normalize_model`, falling back to `extract_model(title_name)`. |
 | `openshop/` | openshop.uz through `web.openshop.uz/api/v1` (**POST**, `language: ru` header). 48 per page and a silent cap at page 50, so the crawler queries per top category (splitting a category above 2 400 products into its children) and stops when `meta.current_page` is not the page it asked for. Category = second tree level (the third is mostly brands). No model field: `extract_model(name, brand)`. `old_price == total` means no discount. |
-| `dummyjson/` | A JSON API with offset pagination. The crawler yields raw dicts, and the mapper validates them against `RawDummyProduct`. A malformed item therefore counts as one failure instead of aborting the whole page. |
+| `dummyjson/` | (demo site, see below) A JSON API with offset pagination. The crawler yields raw dicts, and the mapper validates them against `RawDummyProduct`. A malformed item therefore counts as one failure instead of aborting the whole page. |
 
 ### `infrastructure/`
 | Symbol | Purpose |

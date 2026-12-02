@@ -12,4 +12,5 @@ SPEC: SiteSpec[RawBook] = SiteSpec(
     crawler=BooksToScrapeCrawler,
     mapper=BooksToScrapeMapper(),
     requests_per_second=2.0,
+    demo=True,
 )

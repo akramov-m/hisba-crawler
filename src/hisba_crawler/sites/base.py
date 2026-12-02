@@ -73,6 +73,10 @@ class SiteSpec[RawT]:
     mapper: ProductMapper[RawT]
     requests_per_second: float = 1.0
     enabled: bool = True
+    # A sandbox site (public test API / practice shop), not a real shop. Left out of "all sites"
+    # (daily crawl, empty crawl request) unless ``crawl.include_demo_sites`` is set, so it does
+    # not add junk products; it can still be crawled by naming it explicitly.
+    demo: bool = False
     details: type[DetailFetcher] | None = None
     # Extra headers for every request to this site, e.g. the language its API should answer in.
     headers: Mapping[str, str] = field(default_factory=dict)

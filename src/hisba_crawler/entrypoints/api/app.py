@@ -32,7 +32,12 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         await c.start()
         scheduler = None
         if settings.scheduler.enabled:
-            scheduler = create_scheduler(settings.scheduler, settings.timezone, c.crawler)
+            scheduler = create_scheduler(
+                settings.scheduler,
+                settings.timezone,
+                c.crawler,
+                include_demo_sites=settings.crawl.include_demo_sites,
+            )
             scheduler.start()
             logger.info(
                 "scheduler started cron=%r tz=%s",

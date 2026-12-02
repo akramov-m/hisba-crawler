@@ -23,7 +23,10 @@ router = APIRouter(prefix="/crawls", tags=["crawls"])
 )
 async def start_crawl(container: ContainerDep, body: CrawlRequest | None = None) -> CrawlAccepted:
     try:
-        specs = resolve_sites(body.sites if body else None)
+        specs = resolve_sites(
+            body.sites if body else None,
+            include_demo=container.settings.crawl.include_demo_sites,
+        )
         started = container.crawler.launch(specs)
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc

@@ -34,6 +34,10 @@ class HttpSettings(BaseModel):
 
 class CrawlSettings(BaseModel):
     max_concurrent_sites: int = Field(default=4, ge=1)
+    # Include the sandbox sites (dummyjson, books_toscrape) when "all sites" is crawled: the daily
+    # run, `crawl` without -s, POST /crawls without sites. Off by default: they only add junk
+    # products. Naming a site explicitly always works.
+    include_demo_sites: bool = False
     batch_size: int = Field(default=200, gt=0, le=1000)
     # Product-page details (model, brand) are re-fetched only when older than this.
     details_max_age_days: int = Field(default=30, ge=1)
