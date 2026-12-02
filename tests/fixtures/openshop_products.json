@@ -1,0 +1,77 @@
+{
+ "data": [
+  {
+   "id": 111799,
+   "name": "Компьютерный корпус Zalman Z10 DS, с дисплеем 15.6\" IPS, ATX, без БП, 3x120 мм вентилятора, чёрный",
+   "slug": "111799-kompyuter-korpusi-zalman-z10-ds-15-6-ips-displeyli-atx-quvvat-blokisiz-3x120-mm-ventilyator-qora",
+   "brand_id": 896,
+   "brand_name": "Zalman",
+   "category_id": 8,
+   "subcategory_id": 160,
+   "subsubcategory_id": 1251,
+   "is_stock": true,
+   "is_discounted": true,
+   "thumbnail_img": "https://asset.openshop.uz/storage/uploads/products/thumbnail/202509/bW5bAm8rEjfr0TAJDhzzrJk5RiiDJxAA.png",
+   "price": {
+    "total": 1126000,
+    "timer_price": 1126000,
+    "discount": 1490000,
+    "discount_percent": 57,
+    "old_price": 2616000,
+    "currency": "UZS"
+   },
+   "link": "https://web.openshop.uz/shop/product/111799-kompyuter-korpusi-zalman-z10-ds-15-6-ips-displeyli-atx-quvvat-blokisiz-3x120-mm-ventilyator-qora"
+  },
+  {
+   "id": 126170,
+   "name": "Samsung Galaxy S26 Ultra 5G 12/512GB Sky Blue смартфон",
+   "slug": "126170-samsung-galaxy-s26-ultra-5g-12-512gb-sky-blue-smartfoni",
+   "brand_id": 2,
+   "brand_name": "Samsung",
+   "category_id": 11,
+   "subcategory_id": 4,
+   "subsubcategory_id": 20,
+   "is_stock": true,
+   "is_discounted": false,
+   "thumbnail_img": "https://asset.openshop.uz/uploads/products/thumbnail/202611/p2ZSCRbfXvijAjv6R6IxzWpiOt6O8NA1.png",
+   "price": {
+    "total": 16099000,
+    "timer_price": 16099000,
+    "discount": 0,
+    "discount_percent": 0,
+    "old_price": 16099000,
+    "currency": "UZS"
+   },
+   "link": "https://web.openshop.uz/shop/product/126170-samsung-galaxy-s26-ultra-5g-12-512gb-sky-blue-smartfoni"
+  },
+  {
+   "id": 127717,
+   "name": "Смартфон Tecno Camon 50 Pro 8/256GB Moonshadow Black",
+   "slug": "127717-tecno-camon-50-pro-8-256gb-moonshadow-black-smartfoni",
+   "brand_id": 187,
+   "brand_name": "Tecno",
+   "category_id": 11,
+   "subcategory_id": 4,
+   "subsubcategory_id": 1219,
+   "is_stock": true,
+   "is_discounted": false,
+   "thumbnail_img": "https://asset.openshop.uz/uploads/products/thumbnail/202610/5CpNFKXmCtlskjbmbYV6eYMpohCuv6xe.jpg",
+   "price": {
+    "total": 3899000,
+    "timer_price": 3899000,
+    "discount": 0,
+    "discount_percent": 0,
+    "old_price": 3899000,
+    "currency": "UZS"
+   },
+   "link": "https://web.openshop.uz/shop/product/127717-tecno-camon-50-pro-8-256gb-moonshadow-black-smartfoni"
+  }
+ ],
+ "meta": {
+  "current_page": 1,
+  "last_page": 129,
+  "per_page": 48,
+  "total": 6174
+ },
+ "success": true
+}

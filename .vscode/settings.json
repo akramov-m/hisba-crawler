@@ -1,0 +1,32 @@
+{
+  // Show src/ and hisba_crawler/ as separate folders instead of "src\hisba_crawler".
+  "explorer.compactFolders": false,
+
+  // Hide generated/cache files from the explorer and search.
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/*.pyc": true,
+    ".pytest_cache": true,
+    ".mypy_cache": true,
+    ".ruff_cache": true
+  },
+  "search.exclude": {
+    ".venv": true,
+    "uv.lock": true
+  },
+
+  // Python: use the uv venv; PYTHONDONTWRITEBYTECODE stops __pycache__ from being created.
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
+  "python.analysis.extraPaths": ["src"],
+  "python.testing.pytestEnabled": true,
+  "python.testing.pytestArgs": ["tests"],
+  "python.terminal.activateEnvironment": true,
+  "terminal.integrated.env.windows": { "PYTHONDONTWRITEBYTECODE": "1" },
+
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": { "source.organizeImports": "explicit" }
+  },
+  "python.terminal.useEnvFile": true
+}

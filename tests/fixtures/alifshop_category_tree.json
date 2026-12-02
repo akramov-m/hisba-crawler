@@ -1,0 +1,114 @@
+{
+ "data": [
+  {
+   "id": 6,
+   "parent_id": 0,
+   "name": "Смартфоны и гаджеты",
+   "name_uz": "Smartfonlar va gadjetlar",
+   "slug": "smartfoni-i-gadzheti",
+   "children": [
+    {
+     "id": 34,
+     "parent_id": 6,
+     "name": "Смартфоны и телефоны ",
+     "name_uz": "Smartfonlar va telefonlar",
+     "slug": "smartfoni-i-telefoni",
+     "children": [
+      {
+       "id": 853,
+       "parent_id": 34,
+       "name": "Смартфоны Apple",
+       "name_uz": "Apple smartfonlar",
+       "slug": "smartfoni-apple",
+       "children": []
+      },
+      {
+       "id": 1122,
+       "parent_id": 34,
+       "name": "Смартфоны Tecno",
+       "name_uz": "Tecno smartfonlar",
+       "slug": "smartfoni-tecno",
+       "children": []
+      }
+     ]
+    },
+    {
+     "id": 823,
+     "parent_id": 6,
+     "name": "Гаджеты",
+     "name_uz": "Gadjetlar",
+     "slug": "gadzheti",
+     "children": [
+      {
+       "id": 1138,
+       "parent_id": 823,
+       "name": "Очки виртуальной реальности",
+       "name_uz": "Virtual haqiqat ko'zoynaklari",
+       "slug": "ochki-virtualjnoy-realjnosti",
+       "children": []
+      },
+      {
+       "id": 1286,
+       "parent_id": 823,
+       "name": "Умные очки",
+       "name_uz": "Aqlli ko‘zoynaklar",
+       "slug": "umnie-ochki",
+       "children": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 1104,
+   "parent_id": 0,
+   "name": "Аудиотехника",
+   "name_uz": "Audiotexnikalar",
+   "slug": "audiotehnika",
+   "children": [
+    {
+     "id": 807,
+     "parent_id": 1104,
+     "name": "Портативное аудио",
+     "name_uz": "Portativ audio",
+     "slug": "portativnoe-audio",
+     "children": [
+      {
+       "id": 125,
+       "parent_id": 807,
+       "name": "Портативные колонки",
+       "name_uz": "Portativ kolonkalar",
+       "slug": "portativnie-kolonki",
+       "children": []
+      },
+      {
+       "id": 882,
+       "parent_id": 807,
+       "name": "Портативная акустика",
+       "name_uz": "Portativ akustika",
+       "slug": "portativnaya-akustika",
+       "children": []
+      }
+     ]
+    },
+    {
+     "id": 893,
+     "parent_id": 1104,
+     "name": "Домашнее аудио и DJ",
+     "name_uz": "Uy audiosi va DJ",
+     "slug": "domashnee-audio-i-dj",
+     "children": [
+      {
+       "id": 295,
+       "parent_id": 893,
+       "name": "Музыкальные центры",
+       "name_uz": "Musiqa markazlari",
+       "slug": "muzikaljnie-centri",
+       "children": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

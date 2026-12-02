@@ -1,0 +1,61 @@
+{
+ "data": [
+  {
+   "id": 8008,
+   "name": "MQ10.202MWH",
+   "title_name": "Ручной блендер Braun MultiQuick 1 MQ10.202M WH",
+   "url": "https://idea.uz/product/8008-ruchnoj-blender-braun-multiquick-1-mq10-202m-wh",
+   "sku": "9312",
+   "brand_id": 22,
+   "brand_name": "Braun",
+   "category_id": 33,
+   "category_name": "Блендеры",
+   "img": "https://api.idea.uz/storage/products/June2024/Q9VvcGU0lUIbiWnAzrat.png",
+   "current_price": 699000,
+   "old_price": 699000,
+   "discount_percent": 0,
+   "is_promotional": 0,
+   "in_stock": 2
+  },
+  {
+   "id": 568,
+   "name": "AVT M102",
+   "title_name": "Мышь AVT-M102 USB",
+   "url": "https://idea.uz/product/568-mysh-avt-m102-usb",
+   "sku": "623",
+   "brand_id": null,
+   "brand_name": "",
+   "category_id": 76,
+   "category_name": "Комплектующие для компьютеров",
+   "img": "https://api.idea.uz/storage/products/February2020/XC0GV1Mzlr5PiUaT44CW.jpg",
+   "current_price": 29000,
+   "old_price": 29000,
+   "discount_percent": 0,
+   "is_promotional": 0,
+   "in_stock": 2
+  },
+  {
+   "id": 11535,
+   "name": "30W 2-Port Fast Car Charger EC-305-25845",
+   "title_name": "Автомобильное зарядное устройство 30W 2-Port Fast Car Charger EC-305-25845",
+   "url": "https://idea.uz/product/11535-avtomobilnoe-zaryadnoe-ustrojstvo-30w-2-port-fast-car-charger-ec-305-25845",
+   "sku": "11956",
+   "brand_id": 239,
+   "brand_name": "Ugreen",
+   "category_id": 237,
+   "category_name": "Автомобильные зарядные устройства",
+   "img": "https://api.idea.uz/storage/products/February2026/YSAMqLRNaDShoqs0C59Q.png",
+   "current_price": 99000,
+   "old_price": 99000,
+   "discount_percent": 0,
+   "is_promotional": 0,
+   "in_stock": 2
+  }
+ ],
+ "meta": {
+  "current_page": 1,
+  "last_page": 19,
+  "per_page": 100,
+  "total": 1872
+ }
+}

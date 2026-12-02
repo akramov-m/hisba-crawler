@@ -1,0 +1,58 @@
+{
+ "success": true,
+ "data": [
+  {
+   "id": 11,
+   "name": "Телефоны и планшеты",
+   "products_count": 779,
+   "slug": "11-telefonlar-va-planshetlar",
+   "subcategories": [
+    {
+     "id": 4,
+     "name": "Смартфоны",
+     "products_count": 488,
+     "slug": "4-smartfonlar",
+     "subcategories": [
+      {
+       "id": 20,
+       "name": "Samsung",
+       "products_count": 87,
+       "slug": "20-samsung",
+       "subcategories": []
+      },
+      {
+       "id": 1219,
+       "name": "Tecno",
+       "products_count": 13,
+       "slug": "1219-tecno",
+       "subcategories": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "name": "Видео и компьютерная техника",
+   "products_count": 1633,
+   "slug": "8-video-va-kompyuter-texnikalari",
+   "subcategories": [
+    {
+     "id": 160,
+     "name": "Аксессуары для ПК",
+     "products_count": 1092,
+     "slug": "160-kompyuter-aksessuarlari",
+     "subcategories": [
+      {
+       "id": 1251,
+       "name": "Корпуса для ПК",
+       "products_count": 107,
+       "slug": "1251-kompyuter-korpuslari",
+       "subcategories": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

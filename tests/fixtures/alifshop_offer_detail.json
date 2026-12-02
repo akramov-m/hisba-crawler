@@ -1,0 +1,22 @@
+{
+ "moderated_offer": {
+  "id": "38e53a31-aaf0-49a7-a775-d7ed3031f6df",
+  "name": "Смартфон Huawei Nova Y74 8/128 ГБ, Черный",
+  "slug": "smartfon-huawei-nova-y74-8-128-gb-cherniy-1794981274",
+  "price": 238800000,
+  "old_price": 288800000,
+  "discount": -17,
+  "quantity": 15,
+  "model": {
+   "id": "0dd92ab0-25af-4e2c-803a-afe2a09dae73",
+   "name": "Nova Y74",
+   "slug": "smartfon-huawei-nova-y74-8-128-gb-cherniy-1794981274"
+  },
+  "series": null,
+  "brand": {
+   "id": 63,
+   "name": "Huawei",
+   "slug": "smartfon-huawei-nova-y74-8-128-gb-cherniy-1794981274"
+  }
+ }
+}
