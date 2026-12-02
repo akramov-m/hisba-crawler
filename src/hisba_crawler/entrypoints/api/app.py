@@ -4,9 +4,10 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 
 from hisba_crawler.config import Settings, get_settings
+from hisba_crawler.entrypoints.api.deps import require_api_key
 from hisba_crawler.entrypoints.api.routers import crawls, health, products, sites
 from hisba_crawler.entrypoints.container import Container
 from hisba_crawler.entrypoints.scheduler import create_scheduler
@@ -37,6 +38,8 @@ def create_app(settings: Settings | None = None, container: Container | None = N
                 settings.timezone,
                 c.crawler,
                 include_demo_sites=settings.crawl.include_demo_sites,
+                outbox=c.relay,
+                outbox_interval_seconds=settings.outbox.interval_seconds,
             )
             scheduler.start()
             logger.info(
@@ -57,6 +60,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         description=DESCRIPTION,
         lifespan=lifespan,
     )
-    for router in (health.router, sites.router, crawls.router, products.router):
-        app.include_router(router)
+    app.include_router(health.router)
+    for router in (sites.router, crawls.router, products.router):
+        app.include_router(router, dependencies=[Depends(require_api_key)])
     return app

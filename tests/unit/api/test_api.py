@@ -5,6 +5,7 @@ from typing import Any, cast
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
 from hisba_crawler.application.crawl_site import CrawlSite
 from hisba_crawler.application.crawl_sites import CrawlSites
@@ -33,11 +34,15 @@ class FakeQueries:
     async def list_crawl_runs(self, **_: Any) -> list[Any]:
         return []
 
+    async def count_pending_outbox(self) -> int:
+        return 7
+
 
 class FakeContainer:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self.queries = FakeQueries()
+        self.relay = None
         self.crawler = CrawlSites(
             CrawlSite(InMemoryRepository(), None, InMemoryCrawlRuns()),
             fetcher_factory=lambda _: NullFetcher(),
@@ -56,6 +61,7 @@ def container() -> FakeContainer:
     settings = Settings(_env_file=None)
     settings.scheduler.enabled = False
     settings.kafka.enabled = False
+    settings.internal_api_key = None  # ignore a developer's INTERNAL_API_KEY
     return FakeContainer(settings)
 
 
@@ -76,7 +82,16 @@ def test_health(client: TestClient) -> None:
         "kafka_enabled": False,
         "scheduler_enabled": False,
         "running_sites": [],
+        "outbox_pending": None,
     }
+
+
+def test_health_shows_how_many_kafka_messages_wait_for_delivery(
+    client: TestClient, container: FakeContainer
+) -> None:
+    container.settings.kafka.enabled = True
+
+    assert client.get("/health").json()["outbox_pending"] == 7
 
 
 def test_health_reports_db_down(client: TestClient, container: FakeContainer) -> None:
@@ -135,3 +150,26 @@ def test_swagger_is_served(client: TestClient) -> None:
     assert client.get("/docs").status_code == 200
     paths = client.get("/openapi.json").json()["paths"]
     assert {"/health", "/sites", "/crawls", "/products", "/products/{product_id}"} <= set(paths)
+
+
+def test_api_stays_open_without_a_configured_key(client: TestClient) -> None:
+    assert client.get("/sites").status_code == 200
+    assert (
+        client.post("/crawls", json={"sites": ["nope"]}).status_code == 400
+    )  # reached the handler
+
+
+def test_configured_key_protects_the_api_but_not_health_or_docs(
+    client: TestClient, container: FakeContainer
+) -> None:
+    container.settings.internal_api_key = SecretStr("dummy-test-key")
+
+    assert client.get("/sites").status_code == 401
+    assert client.post("/crawls").status_code == 401
+    assert client.get("/products").status_code == 401
+    assert client.get("/sites", headers={"X-API-Key": "wrong"}).status_code == 401
+    assert client.get("/sites", headers={"X-API-Key": "dummy-test-key"}).status_code == 200
+    assert client.get("/health").status_code == 200
+    assert client.get("/docs").status_code == 200
+    assert client.get("/openapi.json").status_code == 200
+    assert "dummy-test-key" not in client.get("/sites").text

@@ -7,7 +7,8 @@ Guide for AI agents and developers working on `hisba-crawler`. Read this before 
 It crawls a fixed set of e-commerce sites once a day and collects every publicly listed product.
 Each site's data is mapped into one unified `ProductDTO`. Every batch is **first saved to the
 service's own PostgreSQL database** (the `products` table holds only the *current* state of each
-product) and **then published to Kafka**.
+product); the Kafka messages are saved **in the same transaction** (transactional outbox) and then
+delivered with retries.
 
 ```
 Scheduler / POST /crawls ─► SiteCrawler ─► Raw ─► ProductMapper ─► ProductDTO ─┬─► PostgreSQL: products (current state)
@@ -99,9 +100,11 @@ and retention). It never modifies an existing topic. Consumers in other services
    shared code. Helpers that several sites need go into `sites/_common/`.
 5. **Persistence must be idempotent.** Re-running a crawl, or saving the same batch twice, must
    never create duplicate products, and an older version must never overwrite newer data.
-6. **Save first, publish second.** Our DB is the source of truth. A product is published to Kafka
-   only after its batch has been committed to the DB. Kafka consumers must also be idempotent,
-   because the same product can be published more than once.
+6. **Save first, publish second, never lose a price.** Our DB is the source of truth. The Kafka
+   message of a product is written to `outbox_events` in the *same transaction* as the product row,
+   and only the relay talks to Kafka. A Kafka outage never fails a crawl or drops a message: the
+   message stays queued and is retried. Delivery is at-least-once, so Kafka consumers must be
+   idempotent, because the same product can be published more than once.
 7. **Be polite to sites.** Every request goes through `HttpClient`, which applies the rate limit
    and retries. Never call httpx directly from a crawler. Respect `robots.txt` and the site's
    terms of use, and only collect public data.
@@ -140,19 +143,46 @@ and retention). It never modifies an existing topic. Consumers in other services
 | `crawl.CrawlStatus` | `running` / `success` / `failed`, derived from the report. |
 | `ports.ProductRepository` | Port with `save_batch(products)` (must be idempotent), `find_details(site, ids)` (details fetched earlier, with their time) and `mark_details_fetched(site, ids, at)` (called after the batch is saved). |
 | `details.ProductDetails` / `details.StoredDetails` | Model and brand from a product page / the same plus when they were fetched. |
-| `ports.ProductPublisher` | Port with `publish(product)` and `flush()`. `flush` must block until delivery is confirmed and raise on failure. |
+| `ports.OutboxRelay` | Port with `relay() -> int`: delivers the Kafka messages queued by `save_batch` and returns how many the broker acknowledged. It does not raise when Kafka is down or rejects a message; those stay queued. |
 | `ports.CrawlRunRepository` | Port with `start(report) -> run_id` and `finish(run_id, report)`. It records each crawl. |
 
 ### `application/`
 | Symbol | Purpose |
 |--------|---------|
-| `crawl_site.CrawlSite.execute(site, crawler, mapper, details=None)` | Runs one site. It records a crawl run, iterates `crawler.crawl()` and maps each item, then for every `batch_size` products **saves the batch to the DB, then publishes it** (if a publisher is configured). Finally it flushes Kafka and finishes the crawl run. Every item in a run gets the same `scraped_at` (the run start time), which hisba-main uses as the price-history date. A `MappingError` or `ValidationError` affects only that item (`failed += 1`, crawl continues). Any other exception aborts the site and is recorded in `report.error` instead of being raised, so one broken site never stops the others. `publisher=None` means Kafka is disabled. With a `details` fetcher, each batch goes through `DetailsEnricher` before it is saved. |
+| `crawl_site.CrawlSite.execute(site, crawler, mapper, details=None)` | Runs one site. It records a crawl run, iterates `crawler.crawl()` and maps each item, then for every `batch_size` products **saves the batch and its Kafka messages to the DB (one transaction), then calls the outbox relay** (if Kafka is enabled). Finally it finishes the crawl run. Every item in a run gets the same `scraped_at` (the run start time), which hisba-main uses as the price-history date. A `MappingError` or `ValidationError` affects only that item (`failed += 1`, crawl continues). Any other exception aborts the site and is recorded in `report.error` instead of being raised, so one broken site never stops the others. `relay=None` means Kafka is disabled. With a `details` fetcher, each batch goes through `DetailsEnricher` before it is saved. |
 | `enrich_details.DetailsEnricher` | Fills `model`/`brand` for products the listing left without a model. Fresh stored details are reused with **no request**. A product goes stale after `crawl.details_max_age_days` (30) plus a stable per-product share of `crawl.details_refresh_spread_days` (10, via `spread_offset`, crc32 of the key), so refreshes are spread over days 30–40 instead of all on one day; missing or stale ones are fetched from the product page, falling back to stale details on failure. A failed product page never fails the crawl (`details_failed += 1`). After `crawl.details_max_consecutive_failures` (default 20) failures in a row it stops fetching for the rest of the run. Values from the listing always win. So a site costs one extra request per **new** product, not per product per day. |
 | `crawl_sites.CrawlSites` | Runs several sites concurrently (`max_concurrent`) and guarantees the **same site never runs twice at once**. It is shared by the scheduler, the API and the CLI. |
 | `CrawlSites.run(specs, skip_busy)` | Crawls the sites and waits for the reports (CLI, scheduler). With `skip_busy=True` it skips sites that are already running instead of raising. |
 | `CrawlSites.launch(specs)` | Starts crawling in a background task and returns the site names immediately (API). It raises `SitesBusyError` synchronously, which the API turns into a 409. |
 | `CrawlSites.running` / `aclose()` | Names of sites being crawled right now / cancel background crawls on shutdown. |
 | `crawl_sites.FetcherFactory` | `SiteSpec -> async context manager yielding a Fetcher`. It is injected so the application layer never imports httpx. |
+
+### Transactional outbox (no lost prices)
+Before, a Kafka failure after the product upsert lost that day's price for hisba-main (the DB already held the
+new price, but no message was ever sent again). Now:
+
+1. `PostgresProductRepository.save_batch` upserts the products **and** inserts one `outbox_events` row per product
+   in one transaction. Unique `(site, external_id, scraped_at)` + `ON CONFLICT DO NOTHING` means saving a batch twice
+   (a retry) queues each message once. A new crawl run has a new `scraped_at`, so it queues a new message.
+2. `CrawlSite` calls `OutboxRelay.relay()` after every saved batch. Delivered rows get `published_at`; rows that
+   fail stay pending with exponential backoff. `report.published` counts what was acknowledged now (it can
+   include a backlog from earlier runs, and is lower than `saved` during an outage; that is not a crawl error).
+3. A scheduler job (`outbox-relay`, every `outbox.interval_seconds`, default 60) retries pending rows and purges old
+   delivered ones; `Container.start` / `stop` also relay once, so a restart after an outage catches up.
+4. Delivery is **at-least-once**: if the process dies between the broker acknowledgement and the `published_at` update,
+   the message is sent again. hisba-main ignores a repeated `(product, scrapedAt)` (unique constraint + exists check).
+   The key stays `site:externalId`, so one product's messages still land on one partition in order.
+- `GET /health` shows `outbox_pending`. A value that keeps growing means Kafka (or one poison message, see `last_error`
+  in `outbox_events`) needs attention. Disabled Kafka (`HISBA_KAFKA__ENABLED=false`) writes no outbox rows.
+- Migration `0007_outbox_events`. Tests: unit tests with in-memory fakes, plus `tests/integration/test_outbox_postgres.py`
+  against a real PostgreSQL (atomic commit, idempotence, outage + backoff, per-message isolation, concurrent relays,
+  purge); it is skipped unless `HISBA_TEST_DATABASE_URL` points at a throwaway database migrated to head
+  (`HISBA_DATABASE__URL=<url> uv run alembic upgrade head`).
+
+### API key
+If `INTERNAL_API_KEY` (or `HISBA_INTERNAL_API_KEY`) is set, `/sites`, `/crawls` and `/products` require the header
+`X-API-Key` (constant-time comparison, `401` otherwise); `/health` and the Swagger/OpenAPI docs stay open. Unset =
+open, as before. `require_api_key` in `entrypoints/api/deps.py`.
 
 ### Demo sites
 `dummyjson` and `books_toscrape` are public sandboxes (`SiteSpec.demo = True`), not real shops. They are **left out of
@@ -192,7 +222,9 @@ Reference adapters:
 | `http.rate_limiter.RateLimiter.acquire()` | Spaces requests at least `1/rps` apart. Safe across concurrent tasks. |
 | `kafka.message.ProductEvent` | The Kafka contract: `schemaVersion`, `scrapedAt` (UTC instant) and the `site`, `product` and `price` blocks, in camelCase. `from_dto(dto, site_info)` builds it. |
 | `kafka.serialization` | `encode_key`, `encode_value` and `decode_value` define the wire format: the key is `site:external_id` and the value is `ProductEvent` JSON. |
-| `kafka.producer.KafkaProductPublisher` | `ProductPublisher` implementation with `acks=all`, idempotence and gzip. It is given `sites` (code → `SiteInfo`) and converts every `ProductDTO` to a `ProductEvent`. `start` ensures the topic exists, then connects; `stop` flushes and disconnects. `publish` only enqueues the message; `flush` waits for broker acknowledgements and raises delivery errors. |
+| `kafka.producer.KafkaEventSink` | Sends already encoded messages (key/value bytes) with `acks=all`, idempotence and gzip. `send` returns a future resolved by the broker acknowledgement. `start` ensures the topic exists, then connects; if the broker is down at that moment the next `send` tries again, so the service starts and crawls during an outage. |
+| `outbox.encoder.ProductEventEncoder` | `ProductDTO` → `OutboxEntry` (`site`, `external_id`, `scraped_at`, Kafka key, JSON payload built from `ProductEvent`). |
+| `outbox.relay.PostgresOutboxRelay` | Claims due rows (`FOR UPDATE SKIP LOCKED`, so concurrent relays never double-send), sends them, marks acknowledged rows `published_at`, and backs off failed ones individually (30 s doubling to 1 h, `attempts`, `last_error`). `purge()` deletes delivered rows after `outbox.retention_days`. |
 | `kafka.topics.ensure_topic(admin, settings)` | Creates the products topic when it is missing; returns `True` if it created it. An existing topic, or one created concurrently by another instance (`TopicAlreadyExistsError`), is fine. Any other broker error is raised. Partitions and configs of an existing topic are never changed. |
 | `kafka.topics.ensure_products_topic(settings)` | Opens an `AIOKafkaAdminClient` and calls `ensure_topic`. |
 | `db.models.ProductRow` | Table `products`: current state, one row per `(site, external_id)`. |
@@ -266,7 +298,7 @@ identity.
 ## Testing rules
 
 - Unit tests do not touch the network, Kafka or Postgres. Use the fakes in `tests/fakes.py`
-  (`InMemoryRepository`, `InMemoryPublisher`, `InMemoryCrawlRuns`, `ListCrawler`, `IdMapper`,
+  (`InMemoryRepository`, `InMemoryPublisher` (an outbox relay fake), `InMemoryCrawlRuns`, `ListCrawler`, `IdMapper`,
   `NullFetcher`) and HTML/JSON fixtures.
 - Test the API with `TestClient` and a fake container: `create_app(settings, fake_container)`
   (see `tests/unit/api/test_api.py`).

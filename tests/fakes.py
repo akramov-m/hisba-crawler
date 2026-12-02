@@ -15,6 +15,9 @@ from tests.conftest import make_product
 class InMemoryRepository:
     def __init__(self, fail: bool = False) -> None:
         self.batches: list[list[ProductDTO]] = []
+        # Messages queued with each saved batch (the real repository writes them in the same
+        # transaction) and not yet delivered.
+        self.outbox: list[ProductDTO] = []
         self._fail = fail
         # (site, external_id) -> details and when they were fetched
         self.details: dict[tuple[str, str], StoredDetails] = {}
@@ -23,6 +26,7 @@ class InMemoryRepository:
         if self._fail:
             raise ConnectionError("db down")
         self.batches.append(list(products))
+        self.outbox.extend(products)
 
     async def find_details(
         self, site: str, external_ids: Collection[str]
@@ -43,15 +47,22 @@ class InMemoryRepository:
 
 
 class InMemoryPublisher:
-    def __init__(self) -> None:
+    """An ``OutboxRelay``: delivers what the repository queued. ``down=True`` is a Kafka outage:
+    nothing is delivered and everything stays queued for the next attempt."""
+
+    def __init__(self, repository: InMemoryRepository, down: bool = False) -> None:
+        self._repository = repository
+        self.down = down
         self.published: list[ProductDTO] = []
-        self.flushed = 0
+        self.calls = 0
 
-    async def publish(self, product: ProductDTO) -> None:
-        self.published.append(product)
-
-    async def flush(self) -> None:
-        self.flushed += 1
+    async def relay(self) -> int:
+        self.calls += 1
+        if self.down:
+            return 0
+        delivered, self._repository.outbox = self._repository.outbox, []
+        self.published.extend(delivered)
+        return len(delivered)
 
 
 class InMemoryCrawlRuns:

@@ -6,7 +6,7 @@ Nested values use ``__`` as a delimiter, e.g. ``HISBA_KAFKA__BOOTSTRAP_SERVERS``
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -49,6 +49,16 @@ class CrawlSettings(BaseModel):
     details_max_consecutive_failures: int = Field(default=20, ge=1)
 
 
+class OutboxSettings(BaseModel):
+    """Retrying delivery of the Kafka messages queued by the transactional outbox."""
+
+    batch_size: int = Field(default=200, gt=0, le=1000)
+    interval_seconds: int = Field(default=60, ge=5)  # how often pending messages are retried
+    base_backoff_seconds: int = Field(default=30, ge=1)  # doubles per failed attempt ...
+    max_backoff_seconds: int = Field(default=3600, ge=1)  # ... up to this
+    retention_days: int = Field(default=7, ge=1)  # delivered messages are kept this long
+
+
 class SchedulerSettings(BaseModel):
     enabled: bool = True
     cron: str = "0 3 * * *"  # interpreted in Settings.timezone
@@ -74,8 +84,15 @@ class Settings(BaseSettings):
     database: DatabaseSettings = DatabaseSettings()
     http: HttpSettings = HttpSettings()
     crawl: CrawlSettings = CrawlSettings()
+    outbox: OutboxSettings = OutboxSettings()
     scheduler: SchedulerSettings = SchedulerSettings()
     api: ApiSettings = ApiSettings()
+    # Shared secret between the hisba services. When set, every API endpoint except /health and
+    # the docs requires it in the ``X-API-Key`` header; unset keeps the API open (local dev).
+    # Read from the plain ``INTERNAL_API_KEY`` or ``HISBA_INTERNAL_API_KEY``.
+    internal_api_key: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("HISBA_INTERNAL_API_KEY", "INTERNAL_API_KEY")
+    )
 
 
 @lru_cache
