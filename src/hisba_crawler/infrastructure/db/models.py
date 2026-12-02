@@ -70,6 +70,43 @@ class ProductRow(Base):
     details_fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class OutboxEventRow(Base):
+    """A Kafka message waiting for delivery, written in the same transaction as the product rows.
+
+    ``(site, external_id, scraped_at)`` is unique, so saving a batch twice never queues a
+    message twice. ``published_at`` is set once the broker acknowledged it.
+    """
+
+    __tablename__ = "outbox_events"
+    __table_args__ = (
+        UniqueConstraint("site", "external_id", "scraped_at"),
+        Index(
+            "ix_outbox_events_pending", "next_attempt_at", "id",
+            postgresql_where=text("published_at IS NULL"),
+        ),
+        Index(
+            "ix_outbox_events_published_at", "published_at",
+            postgresql_where=text("published_at IS NOT NULL"),
+        ),
+    )  # fmt: skip
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    site: Mapped[str] = mapped_column(String(64))
+    external_id: Mapped[str] = mapped_column(String(255))
+    scraped_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    key: Mapped[str] = mapped_column(Text)
+    payload: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("now()")
+    )
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    next_attempt_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("now()")
+    )
+    last_error: Mapped[str | None] = mapped_column(Text)
+
+
 class CrawlRunRow(Base):
     """One row per site crawl: progress, counters and error, for monitoring."""
 

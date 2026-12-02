@@ -6,7 +6,7 @@ Nested values use ``__`` as a delimiter, e.g. ``HISBA_KAFKA__BOOTSTRAP_SERVERS``
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -34,6 +34,10 @@ class HttpSettings(BaseModel):
 
 class CrawlSettings(BaseModel):
     max_concurrent_sites: int = Field(default=4, ge=1)
+    # Include the sandbox sites (dummyjson, books_toscrape) when "all sites" is crawled: the daily
+    # run, `crawl` without -s, POST /crawls without sites. Off by default: they only add junk
+    # products. Naming a site explicitly always works.
+    include_demo_sites: bool = False
     batch_size: int = Field(default=200, gt=0, le=1000)
     # Product-page details (model, brand) are re-fetched only when older than this.
     details_max_age_days: int = Field(default=30, ge=1)
@@ -43,6 +47,16 @@ class CrawlSettings(BaseModel):
     # Stop fetching details for the rest of a run after this many failures in a row
     # (the endpoint is probably down or blocking us); the listing crawl continues.
     details_max_consecutive_failures: int = Field(default=20, ge=1)
+
+
+class OutboxSettings(BaseModel):
+    """Retrying delivery of the Kafka messages queued by the transactional outbox."""
+
+    batch_size: int = Field(default=200, gt=0, le=1000)
+    interval_seconds: int = Field(default=60, ge=5)  # how often pending messages are retried
+    base_backoff_seconds: int = Field(default=30, ge=1)  # doubles per failed attempt ...
+    max_backoff_seconds: int = Field(default=3600, ge=1)  # ... up to this
+    retention_days: int = Field(default=7, ge=1)  # delivered messages are kept this long
 
 
 class SchedulerSettings(BaseModel):
@@ -70,8 +84,15 @@ class Settings(BaseSettings):
     database: DatabaseSettings = DatabaseSettings()
     http: HttpSettings = HttpSettings()
     crawl: CrawlSettings = CrawlSettings()
+    outbox: OutboxSettings = OutboxSettings()
     scheduler: SchedulerSettings = SchedulerSettings()
     api: ApiSettings = ApiSettings()
+    # Shared secret between the hisba services. When set, every API endpoint except /health and
+    # the docs requires it in the ``X-API-Key`` header; unset keeps the API open (local dev).
+    # Read from the plain ``INTERNAL_API_KEY`` or ``HISBA_INTERNAL_API_KEY``.
+    internal_api_key: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("HISBA_INTERNAL_API_KEY", "INTERNAL_API_KEY")
+    )
 
 
 @lru_cache

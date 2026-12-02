@@ -16,6 +16,11 @@ class HealthOut(BaseModel):
     kafka_enabled: bool
     scheduler_enabled: bool
     running_sites: list[str]
+    outbox_pending: int | None = Field(
+        default=None,
+        description="Kafka messages saved but not yet delivered (retried automatically); "
+        "`null` when Kafka is disabled or the count is unavailable",
+    )
 
 
 class SiteOut(BaseModel):

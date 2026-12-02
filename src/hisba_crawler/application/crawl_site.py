@@ -1,4 +1,4 @@
-"""Use case: crawl one site -> map raw items -> save to our DB -> publish to Kafka."""
+"""Use case: crawl one site -> map raw items -> save to our DB (+ outbox) -> relay to Kafka."""
 
 import logging
 from collections.abc import Callable
@@ -10,7 +10,7 @@ from hisba_crawler.application.enrich_details import DetailsEnricher
 from hisba_crawler.domain.crawl import CrawlReport
 from hisba_crawler.domain.errors import MappingError
 from hisba_crawler.domain.instant import now
-from hisba_crawler.domain.ports import CrawlRunRepository, ProductPublisher, ProductRepository
+from hisba_crawler.domain.ports import CrawlRunRepository, OutboxRelay, ProductRepository
 from hisba_crawler.domain.product import ProductDTO
 from hisba_crawler.sites.base import DetailFetcher, ProductMapper, SiteCrawler
 
@@ -21,7 +21,7 @@ class CrawlSite:
     def __init__(
         self,
         repository: ProductRepository,
-        publisher: ProductPublisher | None,
+        relay: OutboxRelay | None,
         runs: CrawlRunRepository,
         *,
         batch_size: int = 200,
@@ -31,7 +31,7 @@ class CrawlSite:
         clock: Callable[[], datetime] = now,
     ) -> None:
         self._repository = repository
-        self._publisher = publisher
+        self._relay = relay
         self._runs = runs
         self._batch_size = batch_size
         self._details_max_age = details_max_age
@@ -79,8 +79,6 @@ class CrawlSite:
                     await self._store(batch, report, enricher)
                     batch = []
             await self._store(batch, report, enricher)
-            if self._publisher is not None:
-                await self._publisher.flush()
         except Exception as exc:
             report.error = f"{type(exc).__name__}: {exc}"
             logger.exception("crawl aborted site=%s", site)
@@ -100,7 +98,9 @@ class CrawlSite:
     async def _store(
         self, batch: list[ProductDTO], report: CrawlReport, enricher: DetailsEnricher | None
     ) -> None:
-        """Our DB is the source of truth, so save first; publish only what was saved."""
+        """Our DB is the source of truth: the batch and its Kafka messages are committed together
+        (outbox), then the relay delivers them. A Kafka failure leaves the messages queued for a
+        later retry; it never fails the crawl or loses the price."""
         if not batch:
             return
         if enricher is not None:
@@ -109,8 +109,5 @@ class CrawlSite:
         if enricher is not None:
             await enricher.mark_fetched(report.started_at)
         report.saved += len(batch)
-        if self._publisher is None:  # Kafka disabled
-            return
-        for product in batch:
-            await self._publisher.publish(product)
-        report.published += len(batch)
+        if self._relay is not None:  # None = Kafka disabled
+            report.published += await self._relay.relay()

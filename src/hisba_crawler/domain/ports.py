@@ -11,7 +11,11 @@ from hisba_crawler.domain.product import ProductDTO
 
 class ProductRepository(Protocol):
     async def save_batch(self, products: Sequence[ProductDTO]) -> None:
-        """Idempotently upsert the current state of products (no history)."""
+        """Idempotently upsert the current state of products (no history).
+
+        When Kafka is enabled the same transaction also queues one message per product in the
+        outbox, so a product is never saved without its message (and vice versa).
+        """
         ...
 
     async def find_details(
@@ -27,11 +31,15 @@ class ProductRepository(Protocol):
         ...
 
 
-class ProductPublisher(Protocol):
-    async def publish(self, product: ProductDTO) -> None: ...
+class OutboxRelay(Protocol):
+    """Delivers the Kafka messages the repository queued while saving (transactional outbox)."""
 
-    async def flush(self) -> None:
-        """Block until every published product is acknowledged (raise on failure)."""
+    async def relay(self) -> int:
+        """Send every message that is due and return how many the broker acknowledged.
+
+        Never raises because Kafka is down or rejects a message: such messages stay queued
+        and are retried later, so a broker outage cannot lose a day's prices.
+        """
         ...
 
 

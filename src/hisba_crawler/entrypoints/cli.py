@@ -40,7 +40,7 @@ def crawl(
 ) -> None:
     """Crawl once (all enabled sites by default): save to DB and publish to Kafka."""
     try:
-        specs = resolve_sites(site)
+        specs = resolve_sites(site, include_demo=get_settings().crawl.include_demo_sites)
     except ValueError as exc:
         raise typer.BadParameter(str(exc)) from exc
 
@@ -67,7 +67,7 @@ async def _crawl_once(specs: Sequence[SiteSpec[Any]]) -> list[CrawlReport]:
 def list_sites() -> None:
     """List registered site adapters."""
     for spec in SITES.values():
-        state = "enabled" if spec.enabled else "disabled"
+        state = "disabled" if not spec.enabled else "demo" if spec.demo else "enabled"
         typer.echo(f"{spec.name:<20} {state:<9} {spec.requests_per_second:>4} rps  {spec.base_url}")
 
 

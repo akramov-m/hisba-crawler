@@ -40,7 +40,8 @@ def stored(model: str, age_days: int) -> StoredDetails:
 
 
 async def test_new_products_get_details_and_are_marked() -> None:
-    repo, publisher, details = InMemoryRepository(), InMemoryPublisher(), FakeDetails()
+    repo, details = InMemoryRepository(), FakeDetails()
+    publisher = InMemoryPublisher(repo)
 
     report = await build(repo, publisher).execute(
         "test", ListCrawler(["1", "2", "3"]), IdMapper(), details

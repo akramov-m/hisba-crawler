@@ -13,4 +13,5 @@ SPEC: SiteSpec[dict[str, Any]] = SiteSpec(
     crawler=DummyJsonCrawler,
     mapper=DummyJsonMapper(),
     requests_per_second=2.0,
+    demo=True,
 )

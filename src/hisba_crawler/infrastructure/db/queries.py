@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from hisba_crawler.infrastructure.db.models import CrawlRunRow, ProductRow
+from hisba_crawler.infrastructure.db.models import CrawlRunRow, OutboxEventRow, ProductRow
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +43,15 @@ class ReadQueries:
             query = query.where(CrawlRunRow.site == site)
         async with self._session_factory() as session:
             return (await session.scalars(query)).all()
+
+    async def count_pending_outbox(self) -> int:
+        query = (
+            select(func.count())
+            .select_from(OutboxEventRow)
+            .where(OutboxEventRow.published_at.is_(None))
+        )
+        async with self._session_factory() as session:
+            return await session.scalar(query) or 0
 
     async def ping(self) -> None:
         async with self._session_factory() as session:
